@@ -68,7 +68,7 @@ describe('parseBroadcastCsv', () => {
       ok: true,
       duplicates: 1,
       invalid: 0,
-      contacts: [{ phone: '+1 (555) 123-0000', name: 'Ada' }],
+      contacts: [{ phone: '+15551230000', name: 'Ada' }],
     });
   });
 
@@ -78,6 +78,23 @@ describe('parseBroadcastCsv', () => {
   // not silently dropped, so a whole-file export from a spreadsheet that
   // stripped the `+` is visible to the user before anything is sent
   // (issue #586).
+  it('accepts Israeli national numbers and stores them as E.164', () => {
+    const result = parseBroadcastCsv(
+      `phone,name
+054-6598888,Noa
+03-1234567,Dan`
+    );
+    expect(result).toEqual({
+      ok: true,
+      duplicates: 0,
+      invalid: 0,
+      contacts: [
+        { phone: '+972546598888', name: 'Noa' },
+        { phone: '+97231234567', name: 'Dan' },
+      ],
+    });
+  });
+
   it('rejects rows without a leading + and reports them as invalid', () => {
     const result = parseBroadcastCsv(
       `phone,name

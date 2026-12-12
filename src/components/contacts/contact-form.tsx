@@ -12,7 +12,7 @@ import {
   isUniqueViolation,
   type ExistingContact,
 } from '@/lib/contacts/dedupe';
-import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { toE164 } from '@/lib/whatsapp/phone-utils';
 import {
   Dialog,
   DialogContent,
@@ -131,17 +131,19 @@ export function ContactForm({
       return;
     }
 
-    // A number typed here must carry its country code (leading `+`):
-    // "4155551212" reads as a US number to the person typing it but is
-    // delivered to +41 (Switzerland) by Meta (issue #586). Only checked
-    // when the number actually changed — contacts created by the inbound
-    // webhook store Meta's digits-only form, and editing their name must
-    // not be blocked by a phone the user never touched.
+    // A changed number must be international (`+…`) or an Israeli
+    // local number (054-6598888, 03-1234567). Other national formats
+    // are rejected so "4155551212" is not delivered to Switzerland
+    // (issue #586). Unchanged numbers — including the digits-only form
+    // the inbound webhook stores — are left alone so a name edit is
+    // never blocked by a phone the user never touched.
     const phoneChanged = !isEdit || phone.trim() !== (contact?.phone ?? '');
-    if (phoneChanged && !parseInternationalPhone(phone)) {
+    const canonicalPhone = toE164(phone);
+    if (phoneChanged && !canonicalPhone) {
       toast.error(t('phoneNeedsCountryCode'));
       return;
     }
+    const phoneToSave = phoneChanged && canonicalPhone ? canonicalPhone : phone.trim();
 
     // Hard-block an exact duplicate on create (the DB unique index is
     // the real backstop; this avoids a round-trip + a raw error toast).
@@ -167,7 +169,7 @@ export function ContactForm({
           .from('contacts')
           .update({
             name: name.trim() || null,
-            phone: phone.trim(),
+            phone: phoneToSave,
             email: email.trim() || null,
             company: company.trim() || null,
             updated_at: new Date().toISOString(),
@@ -181,7 +183,7 @@ export function ContactForm({
             user_id: user.id,
             account_id: accountId,
             name: name.trim() || null,
-            phone: phone.trim(),
+            phone: phoneToSave,
             email: email.trim() || null,
             company: company.trim() || null,
           })
@@ -267,6 +269,7 @@ export function ContactForm({
             </Label>
             <Input
               id="cf-phone"
+              type="tel"
               value={phone}
               onChange={(e) => {
                 setPhone(e.target.value);

@@ -159,13 +159,13 @@ export function NewConversationDialog({
           </DialogHeader>
 
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("searchPlaceholder")}
               aria-label={t("searchPlaceholder")}
-              className="border-border bg-muted pl-9 text-sm text-foreground placeholder:text-muted-foreground"
+              className="border-border bg-muted ps-9 text-sm text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
@@ -274,7 +274,7 @@ function ContactOption({
       type="button"
       disabled={disabled}
       onClick={() => onPick(contact)}
-      className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-start transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
     >
       <Avatar>
         {contact.avatar_url && <AvatarImage src={contact.avatar_url} alt="" />}
@@ -289,7 +289,7 @@ function ContactOption({
       {opening ? (
         <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
       ) : (
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <ChevronRight className="rtl:-scale-x-100 h-4 w-4 shrink-0 text-muted-foreground" />
       )}
     </button>
   );

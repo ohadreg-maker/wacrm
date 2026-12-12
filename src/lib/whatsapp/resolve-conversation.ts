@@ -21,7 +21,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe';
-import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { parseInternationalPhone, toE164 } from '@/lib/whatsapp/phone-utils';
 import { SendMessageError } from '@/lib/whatsapp/send-message';
 import { resolveAuditUserId, ContactError } from '@/lib/api/v1/contacts';
 
@@ -45,14 +45,16 @@ export async function resolveConversationByPhone(
   phone: string,
   name?: string | null
 ): Promise<ResolvedConversation> {
-  // Raw integrator input: the leading `+` is required so the country
-  // code is explicit — "4155551212" would otherwise be delivered to
-  // Switzerland, not the US (issue #586).
+  // Raw integrator input: a leading `+` makes the country code
+  // explicit — "4155551212" would otherwise be delivered to Switzerland
+  // (issue #586). Israeli national numbers (054-6598888, 03-1234567)
+  // are accepted and stored as E.164.
   const sanitized = parseInternationalPhone(phone);
-  if (!sanitized) {
+  const e164 = toE164(phone);
+  if (!sanitized || !e164) {
     throw new SendMessageError(
       'bad_request',
-      "'to' must be an international phone number with a leading + and country code (e.g. +14155550123)",
+      "'to' must be an international number with a leading + (e.g. +14155550123) or an Israeli number such as 054-6598888",
       400
     );
   }
@@ -101,8 +103,8 @@ export async function resolveConversationByPhone(
       .insert({
         account_id: accountId,
         user_id: ownerUserId,
-        phone: sanitized,
-        name: name || sanitized,
+        phone: e164,
+        name: name || e164,
       })
       .select('id')
       .single();

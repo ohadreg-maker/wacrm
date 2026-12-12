@@ -33,9 +33,11 @@ describe("time_of_day evaluation", () => {
     expect(isWithinTimeWindow("09:00-17:00", at("2026-01-15T17:00:00Z"), "UTC")).toBe(false);
   });
 
-  it("falls back to UTC when the condition has no time zone", () => {
-    expect(isWithinTimeWindow("18:00-09:00", at("2026-01-15T10:00:00Z"), undefined)).toBe(false);
-    expect(isWithinTimeWindow("18:00-09:00", at("2026-01-15T19:00:00Z"), undefined)).toBe(true);
+  it("falls back to Asia/Jerusalem when the condition has no time zone", () => {
+    // 16:30 UTC is 18:30 in Israel (UTC+2 in January) — inside 18:00-09:00
+    // there, and still before 18:00 in UTC.
+    expect(isWithinTimeWindow("18:00-09:00", at("2026-01-15T16:30:00Z"), undefined)).toBe(true);
+    expect(isWithinTimeWindow("18:00-09:00", at("2026-01-15T16:30:00Z"), "UTC")).toBe(false);
   });
 
   it("never matches an invalid zone or a malformed window", () => {
@@ -53,9 +55,9 @@ describe("time zone helpers", () => {
     expect(isValidTimeZone(3)).toBe(false);
   });
 
-  it("lists UTC first and keeps the current value selectable", () => {
+  it("lists Asia/Jerusalem first and keeps the current value selectable", () => {
     const zones = listTimeZones("Europe/Vilnius");
-    expect(zones[0]).toBe("UTC");
+    expect(zones[0]).toBe("Asia/Jerusalem");
     expect(zones).toContain("Europe/Vilnius");
     expect(new Set(zones).size).toBe(zones.length);
   });

@@ -1,10 +1,9 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { MessageSquare, CheckCircle, UsersRound } from "lucide-react";
+import { Scale, CheckCircle, UsersRound } from "lucide-react";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless wrapped in Suspense — same pattern as /login.
@@ -44,7 +43,39 @@ function SignupPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const supabase = createClient();
+  const [gate, setGate] = useState<"loading" | "open" | "closed">("loading");
+  const [gateReason, setGateReason] = useState<"invite_required" | "invite_invalid" | "unavailable">(
+    "invite_required",
+  );
+
+  useEffect(() => {
+    const params = inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : "";
+    let cancelled = false;
+    fetch(`/api/auth/signup${params}`)
+      .then(async (res) => {
+        const body = (await res.json().catch(() => null)) as {
+          allowed?: boolean;
+          reason?: string;
+        } | null;
+        if (cancelled) return;
+        if (res.ok && body?.allowed) {
+          setGate("open");
+          return;
+        }
+        setGate("closed");
+        setGateReason(
+          body?.reason === "invite_invalid" ? "invite_invalid" : "invite_required",
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setGate("closed");
+        setGateReason("unavailable");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteToken]);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,35 +93,37 @@ function SignupPageInner() {
 
     setLoading(true);
 
-    // Always name our own origin as the place the confirmation link
-    // returns to. Previously this was left unset unless an invite was
-    // involved, so Supabase fell back to its Site URL — which on a
-    // freshly-created or self-hosted project is `http://localhost:3000`
-    // (issue #595) — and even when the Site URL was right the link
-    // landed on `/` with an unexchanged `?code=`, so the user had to
-    // sign in again after verifying. /auth/callback exchanges the link
-    // for a session and forwards to `next` (issue #592). Supabase still
-    // has to allow this origin under Authentication → URL Configuration
-    // → Redirect URLs; see docs/auth-emails.md.
-    const next = inviteToken
-      ? `/join/${encodeURIComponent(inviteToken)}`
-      : "/dashboard";
-    const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-        emailRedirectTo,
-      },
+    // The API builds the confirmation redirect from this request's
+    // origin and refuses the signup unless this is the first account
+    // or `invite` is a live token. A database trigger repeats that
+    // check for anyone who calls Supabase Auth directly.
+    const res = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        fullName,
+        email,
+        password,
+        invite: inviteToken,
+      }),
     });
+    const body = (await res.json().catch(() => null)) as {
+      error?: string;
+      message?: string;
+      needsEmailConfirmation?: boolean;
+      next?: string;
+    } | null;
 
-    if (error) {
-      setError(error.message);
+    if (!res.ok) {
+      if (body?.error === "invite_required") setError(t("signupClosed"));
+      else if (body?.error === "invite_invalid") setError(t("inviteInvalid"));
+      else setError(body?.message || t("signupClosed"));
       setLoading(false);
+      return;
+    }
+
+    if (body?.needsEmailConfirmation === false && body.next) {
+      window.location.href = body.next;
       return;
     }
 
@@ -139,15 +172,55 @@ function SignupPageInner() {
     );
   }
 
+  if (gate !== "open") {
+    const closedTitle =
+      gate === "loading"
+        ? t("title")
+        : gateReason === "invite_invalid"
+          ? t("inviteInvalid")
+          : t("inviteOnlyTitle");
+    const closedDesc =
+      gate === "loading"
+        ? t("desc")
+        : gateReason === "invite_invalid"
+          ? t("inviteInvalid")
+          : t("inviteOnlyDesc");
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <Card className="w-full max-w-md border-border bg-card">
+          <CardHeader className="items-center text-center">
+            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-[#1e3a5f] text-[#f3e6c8]">
+              <Scale className="h-6 w-6" />
+            </div>
+            <CardTitle className="text-xl text-foreground">{closedTitle}</CardTitle>
+            <CardDescription className="text-muted-foreground">{closedDesc}</CardDescription>
+          </CardHeader>
+          {gate !== "loading" && (
+            <CardContent>
+              <Link href="/login">
+                <Button
+                  variant="outline"
+                  className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  {t("signIn")}
+                </Button>
+              </Link>
+            </CardContent>
+          )}
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-[#1e3a5f] text-[#f3e6c8]">
             {inviteToken ? (
-              <UsersRound className="h-6 w-6 text-primary" />
+              <UsersRound className="h-6 w-6" />
             ) : (
-              <MessageSquare className="h-6 w-6 text-primary" />
+              <Scale className="h-6 w-6" />
             )}
           </div>
           <CardTitle className="text-xl text-foreground">

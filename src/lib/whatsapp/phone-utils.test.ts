@@ -3,8 +3,10 @@ import {
   isRecipientNotAllowedError,
   isValidE164,
   normalizePhone,
+  formatPhoneForDisplay,
   parseInternationalPhone,
   phoneVariants,
+  toE164,
   phonesMatch,
   sanitizePhoneForMeta,
 } from "./phone-utils";
@@ -171,6 +173,21 @@ describe("parseInternationalPhone", () => {
     expect(parseInternationalPhone("   ")).toBeNull();
     expect(parseInternationalPhone(null)).toBeNull();
     expect(parseInternationalPhone(undefined)).toBeNull();
+  });
+
+  it("normalizes Israeli local numbers to E.164 digits", () => {
+    expect(parseInternationalPhone("054-6598888")).toBe("972546598888");
+    expect(parseInternationalPhone("0546598888")).toBe("972546598888");
+    expect(parseInternationalPhone("03-1234567")).toBe("97231234567");
+    expect(toE164("054-6598888")).toBe("+972546598888");
+    expect(toE164("+972546598888")).toBe("+972546598888");
+    expect(toE164("+1 (415) 555-1212")).toBe("+14155551212");
+  });
+
+  it("formats Israeli numbers for display and leaves other countries intact", () => {
+    expect(formatPhoneForDisplay("+972546598888")).toBe("054-659-8888");
+    expect(formatPhoneForDisplay("97231234567")).toBe("03-123-4567");
+    expect(formatPhoneForDisplay("+14155551212")).toBe("+14155551212");
   });
 
   it("agrees with normalizePhone for the numbers it accepts (shared dedupe key)", () => {
