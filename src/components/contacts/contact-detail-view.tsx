@@ -44,7 +44,8 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
-import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { LtrText } from '@/components/ui/ltr-text';
+import { toE164 } from '@/lib/whatsapp/phone-utils';
 import { ContactReferralSourceLine } from '@/components/contacts/contact-referral-source';
 
 interface ContactDetailViewProps {
@@ -209,22 +210,25 @@ export function ContactDetailView({
       return;
     }
 
-    // Same rule as the create form: a changed number must start with `+`
-    // and a country code (issue #586). Unchanged numbers — including the
-    // digits-only form the inbound webhook stores — are left alone so a
-    // name/email edit is never blocked by the phone field.
+    // Same rule as the create form: a changed number must be
+    // international (`+…`) or an Israeli local number. Unchanged
+    // numbers — including the digits-only form the inbound webhook
+    // stores — are left alone so a name/email edit is never blocked
+    // by the phone field.
     const phoneChanged = editPhone.trim() !== (contact?.phone ?? '');
-    if (phoneChanged && !parseInternationalPhone(editPhone)) {
+    const canonicalPhone = toE164(editPhone);
+    if (phoneChanged && !canonicalPhone) {
       toast.error(t('toastPhoneNeedsCountryCode'));
       return;
     }
+    const phoneToSave = phoneChanged && canonicalPhone ? canonicalPhone : editPhone.trim();
 
     setSavingDetails(true);
     const { error } = await supabase
       .from('contacts')
       .update({
         name: editName.trim() || null,
-        phone: editPhone.trim(),
+        phone: phoneToSave,
         email: editEmail.trim() || null,
         company: editCompany.trim() || null,
         updated_at: new Date().toISOString(),
@@ -406,7 +410,7 @@ export function ContactDetailView({
                       className="flex items-center gap-1 hover:text-primary transition-colors cursor-pointer"
                     >
                       <Phone className="size-3" />
-                      {contactHandle(contact)}
+                      <LtrText>{contactHandle(contact)}</LtrText>
                       {copiedPhone ? (
                         <Check className="size-3 text-primary" />
                       ) : (
@@ -416,7 +420,7 @@ export function ContactDetailView({
                     {contact.email && (
                       <span className="flex items-center gap-1">
                         <Mail className="size-3" />
-                        {contact.email}
+                        <LtrText>{contact.email}</LtrText>
                       </span>
                     )}
                     {contact.company && (
@@ -500,6 +504,7 @@ export function ContactDetailView({
                       {t('phone')} <span className="text-red-400">*</span>
                     </Label>
                     <Input
+                      type="tel"
                       value={editPhone}
                       onChange={(e) => setEditPhone(e.target.value)}
                       className="bg-muted border-border text-foreground h-8 text-sm"
@@ -566,7 +571,7 @@ export function ContactDetailView({
                               color: tag.color,
                             }}
                           >
-                            {selected && <Check className="size-3 mr-1" />}
+                            {selected && <Check className="size-3 me-1" />}
                             {tag.name}
                           </button>
                         );

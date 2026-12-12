@@ -3,6 +3,7 @@ import {
   normalizePhone,
   parseInternationalPhone,
   phonesMatch,
+  toE164,
   phoneVariants,
 } from "@/lib/whatsapp/phone-utils";
 
@@ -42,11 +43,20 @@ export async function findExistingContact(
   const normalized = normalizePhone(phone);
   if (!normalized) return null;
 
+  // Also search the E.164 digits. An Israeli local input ("0546598888")
+  // and a stored "+972546598888" share those digits but not the raw
+  // national string, so the lookup has to ask for both.
+  const canonical = parseInternationalPhone(phone);
+  const keys = new Set(phoneVariants(normalized));
+  if (canonical) {
+    for (const variant of phoneVariants(canonical)) keys.add(variant);
+  }
+
   const { data, error } = await db
     .from("contacts")
     .select("*")
     .eq("account_id", accountId)
-    .in("phone_normalized", phoneVariants(normalized));
+    .in("phone_normalized", [...keys]);
 
   if (error || !data) return null;
 
@@ -71,7 +81,9 @@ export function pickBestPhoneMatch<T extends { phone: string }>(
  * exact matches but only warns on fuzzy ones.
  */
 export function isExactMatch(existing: ExistingContact, phone: string): boolean {
-  return normalizeKey(existing.phone) === normalizeKey(phone);
+  const left = parseInternationalPhone(existing.phone) ?? normalizeKey(existing.phone);
+  const right = parseInternationalPhone(phone) ?? normalizeKey(phone);
+  return left !== "" && left === right;
 }
 
 /**
@@ -93,10 +105,14 @@ export function isUniqueViolation(error: unknown): boolean {
  * contact with a real, unique number was skipped as a dupe.
  *
  * "Usable" means `parseInternationalPhone` accepts it: a leading `+`
- * and country code are required. A CSV of national-format numbers
- * ("4155551212") is the bulk version of issue #586 — every row would
- * be stored and later delivered to the wrong country — so those rows
- * are reported as invalid here, before anything is written.
+ * and country code, or an Israeli national number (054-6598888,
+ * 03-1234567). Other national formats ("4155551212") are the bulk
+ * version of issue #586 — every row would be stored and later
+ * delivered to the wrong country — so those rows are reported as
+ * invalid here, before anything is written.
+ *
+ * Accepted rows are rewritten to E.164 (`+972546598888`) so the value
+ * persisted by CSV import matches what the contact form and API store.
  */
 export function dedupeByPhone<T extends { phone: string }>(
   rows: T[],
@@ -108,7 +124,8 @@ export function dedupeByPhone<T extends { phone: string }>(
 
   for (const row of rows) {
     const key = parseInternationalPhone(row.phone);
-    if (!key) {
+    const e164 = toE164(row.phone);
+    if (!key || !e164) {
       invalid++;
       continue;
     }
@@ -117,7 +134,7 @@ export function dedupeByPhone<T extends { phone: string }>(
       continue;
     }
     seen.add(key);
-    unique.push(row);
+    unique.push({ ...row, phone: e164 });
   }
 
   return { unique, duplicates, invalid };

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
-import { Inter } from "next/font/google";
+import { Heebo } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
@@ -15,23 +15,34 @@ import {
   THEME_IDS,
 } from "@/lib/themes";
 
-const inter = Inter({
+const heebo = Heebo({
   variable: "--font-sans",
-  subsets: ["latin"],
+  subsets: ["hebrew", "latin"],
+  display: "swap",
 });
+
+function brandName(locale: string): string {
+  return locale === "he" ? "אהרוני ושות׳" : "Aharoni & Aharoni";
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
+  const locale = await getLocale();
+  const brand = brandName(locale);
   return {
     ...metadata,
+    title: {
+      default: brand,
+      template: `%s — ${brand}`,
+    },
     description: t("description"),
   };
 }
 
 const metadata: Metadata = {
   title: {
-    default: "wacrm",
-    template: "%s — wacrm",
+    default: "Aharoni & Aharoni",
+    template: "%s — Aharoni & Aharoni",
   },
   robots: {
     index: false,
@@ -95,9 +106,10 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
+      dir={locale === "he" ? "rtl" : "ltr"}
       data-theme={DEFAULT_THEME}
       data-mode={DEFAULT_MODE}
-      className={`${inter.variable} h-full antialiased`}
+      className={`${heebo.variable} h-full antialiased`}
       // The `theme-boot` script below rewrites `data-theme` and
       // `data-mode` on <html> from localStorage before React hydrates,
       // so for any non-default choice the client DOM intentionally

@@ -32,6 +32,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useTranslations } from 'next-intl';
+import { DEFAULT_TEMPLATE_LANGUAGE } from '@/i18n/locales';
 import { Card, CardContent } from '@/components/ui/card';
 import { SettingsPanelHead } from './settings-panel-head';
 import {
@@ -87,7 +88,7 @@ interface TemplateFormData {
 const emptyForm: TemplateFormData = {
   name: '',
   category: 'Marketing',
-  language: 'en_US',
+  language: DEFAULT_TEMPLATE_LANGUAGE,
   header_format: 'none',
   header_content: '',
   header_media_url: '',
@@ -99,6 +100,7 @@ const emptyForm: TemplateFormData = {
 };
 
 const COMMON_LANGUAGE_CODES = [
+  'he',
   'en_US',
   'en_GB',
   'en',
@@ -225,7 +227,7 @@ export function TemplateManager() {
     return {
       name: form.name.trim(),
       category: form.category,
-      language: form.language.trim() || 'en_US',
+      language: form.language.trim() || DEFAULT_TEMPLATE_LANGUAGE,
       header_type: form.header_format === 'none' ? undefined : form.header_format,
       header_content:
         form.header_format === 'text' ? form.header_content.trim() : undefined,
@@ -246,7 +248,7 @@ export function TemplateManager() {
     setForm({
       name: template.name,
       category: template.category,
-      language: template.language || 'en_US',
+      language: template.language || DEFAULT_TEMPLATE_LANGUAGE,
       header_format: (template.header_type ?? 'none') as HeaderFormat,
       header_content: template.header_content ?? '',
       header_media_url: template.header_media_url ?? '',
@@ -608,7 +610,7 @@ export function TemplateManager() {
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <div className="flex items-center gap-1 shrink-0 ms-2">
                     {statusKey === 'APPROVED' && (
                       <Button
                         variant="ghost"
@@ -751,7 +753,7 @@ export function TemplateManager() {
                 <Label className="text-muted-foreground">{t('language')}</Label>
                 <Input
                   list="template-language-codes"
-                  placeholder="en_US"
+                  placeholder={DEFAULT_TEMPLATE_LANGUAGE}
                   value={form.language}
                   onChange={(e) =>
                     setForm({ ...form, language: e.target.value })
@@ -1049,7 +1051,7 @@ export function TemplateManager() {
                         </Button>
                       </div>
                       {btn.type === 'URL' && (
-                        <div className="space-y-1 pl-1">
+                        <div className="space-y-1 ps-1">
                           <Input
                             placeholder={t.raw('urlPlaceholder')}
                             value={btn.url}

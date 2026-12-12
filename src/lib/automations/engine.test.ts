@@ -1279,10 +1279,14 @@ describe("wait_for_reply", () => {
 
         h.state.steps = branchSteps(window("Europe/Vilnius"));
         await trigger("hi");
+        h.state.steps = branchSteps(window("UTC"));
+        await trigger("hi");
+        // No zone on the condition falls back to Asia/Jerusalem, which is
+        // UTC+3 on this October date — same wall clock as Vilnius, not UTC.
         h.state.steps = branchSteps(window());
         await trigger("hi");
 
-        expect(sentTexts()).toEqual(["closed", "open"]);
+        expect(sentTexts()).toEqual(["closed", "open", "closed"]);
       } finally {
         vi.useRealTimers();
       }

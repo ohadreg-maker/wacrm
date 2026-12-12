@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { resolveAppLocale } from "./src/i18n/locales";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -63,9 +64,7 @@ const SECURITY_HEADERS = [
   },
 ] as const;
 
-const APP_LOCALE = ["en", "pt", "es", "ko"].includes(process.env.NEXT_PUBLIC_APP_LOCALE ?? "")
-  ? (process.env.NEXT_PUBLIC_APP_LOCALE as string)
-  : "en";
+const APP_LOCALE = resolveAppLocale();
 
 const nextConfig: NextConfig = {
   turbopack: {

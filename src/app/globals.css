@@ -242,4 +242,11 @@ html[data-theme="rose"] {
   html {
     @apply font-sans;
   }
+  /* Phone numbers, emails, URLs, and code stay readable in RTL. */
+  code,
+  kbd,
+  samp {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
 }

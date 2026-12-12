@@ -12,9 +12,13 @@
 
 import { getT } from "@/lib/i18n/translate";
 import { APP_FORMAT_LOCALE } from "@/lib/i18n/format-locale";
+import { APP_LOCALE } from "@/i18n/locales";
 
-/** App-wide fallback when no account/deal currency is available. */
-export const DEFAULT_CURRENCY = "USD";
+/**
+ * App-wide fallback when no account/deal currency is available.
+ * Hebrew builds default to shekels; every other locale keeps USD.
+ */
+export const DEFAULT_CURRENCY = APP_LOCALE === "he" ? "ILS" : "USD";
 
 export interface CurrencyOption {
   /** ISO-4217 code, e.g. "USD". Stored verbatim in the DB. */
@@ -33,6 +37,7 @@ const t = getT("Currency");
  * list to offer more — nothing else needs to change.
  */
 export const CURRENCIES: CurrencyOption[] = [
+  { code: "ILS", label: t("ILS"), symbol: "₪" },
   { code: "USD", label: t("USD"), symbol: "$" },
   { code: "EUR", label: t("EUR"), symbol: "€" },
   { code: "GBP", label: t("GBP"), symbol: "£" },

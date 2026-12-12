@@ -1,4 +1,11 @@
-export const LEGACY_CONDITION_TIMEZONE = 'UTC'
+/** Default zone for time-of-day conditions on this fork (Israel). */
+export const DEFAULT_CONDITION_TIMEZONE = 'Asia/Jerusalem'
+
+/**
+ * Zone used when a saved condition has no `timezone` of its own, and
+ * when the browser cannot report one. Israeli business hours, not UTC.
+ */
+export const LEGACY_CONDITION_TIMEZONE = DEFAULT_CONDITION_TIMEZONE
 
 export function isValidTimeZone(timeZone: unknown): timeZone is string {
   if (typeof timeZone !== 'string' || timeZone.trim() === '') return false

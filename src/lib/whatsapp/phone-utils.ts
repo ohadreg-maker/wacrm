@@ -76,13 +76,67 @@ export function isValidE164(phone: string): boolean {
  * `+` load-bearing at every boundary where raw input enters is what the
  * error messages ("E.164 format, e.g. +14155550123") already promised.
  */
+/**
+ * Israeli national numbers people type without a country code:
+ *   054-6598888 / 0546598888  (mobile, 10 digits) → 972546598888
+ *   03-1234567                (landline, 9 digits) → 97231234567
+ *
+ * Only these shapes are accepted. Other national formats stay rejected
+ * so a US number like "4155551212" is not silently sent to Switzerland.
+ */
+function parseIsraeliLocal(compact: string): string | null {
+  if (!compact.startsWith('0') || !/^\d+$/.test(compact)) return null
+  const national = compact.slice(1)
+  const mobileOrVoip = compact.length === 10 && /^[57]\d{8}$/.test(national)
+  const landline = compact.length === 9 && /^[23489]\d{7}$/.test(national)
+  if (!mobileOrVoip && !landline) return null
+  const digits = `972${national}`
+  return isValidE164(digits) ? digits : null
+}
+
 export function parseInternationalPhone(raw: string | null | undefined): string | null {
   if (!raw) return null
   const compact = raw.trim().replace(/[\s().-]/g, '')
-  if (!compact.startsWith('+')) return null
-  const digits = compact.slice(1)
-  if (!/^\d+$/.test(digits)) return null
-  return isValidE164(digits) ? digits : null
+  if (!compact) return null
+  if (compact.startsWith('+')) {
+    const digits = compact.slice(1)
+    if (!/^\d+$/.test(digits)) return null
+    return isValidE164(digits) ? digits : null
+  }
+  return parseIsraeliLocal(compact)
+}
+
+/**
+ * E.164 with the leading plus (`+972546598888`). Null when the input
+ * is not a number this app accepts.
+ */
+export function toE164(raw: string | null | undefined): string | null {
+  const digits = parseInternationalPhone(raw)
+  return digits ? `+${digits}` : null
+}
+
+/**
+ * Display form. Israeli `+972` numbers are shown as local
+ * `05X-XXX-XXXX` / `0X-XXX-XXXX`. Everything else keeps a leading plus
+ * when we can recover one. Callers should render the result LTR.
+ */
+export function formatPhoneForDisplay(phone: string | null | undefined): string {
+  if (!phone) return ''
+  const digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('972')) {
+    const national = digits.slice(3)
+    if (national.length === 9 && /^[57]/.test(national)) {
+      const local = `0${national}`
+      return `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}`
+    }
+    if (national.length === 8 && /^[23489]/.test(national)) {
+      const local = `0${national}`
+      return `${local.slice(0, 2)}-${local.slice(2, 5)}-${local.slice(5)}`
+    }
+  }
+  const trimmed = phone.trim()
+  if (trimmed.startsWith('+')) return trimmed
+  return digits ? `+${digits}` : trimmed
 }
 
 /**

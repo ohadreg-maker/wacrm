@@ -62,6 +62,7 @@ function runs(count: number, ageHours: number, flowId = 'flow-1') {
 
 beforeEach(() => {
   process.env.AUTOMATION_CRON_SECRET = 'cron-secret'
+  delete process.env.CRON_SECRET
   h.rpcCalls = []
   h.rpcError = null
   h.tables = {
@@ -94,6 +95,17 @@ describe('GET /api/flows/cron', () => {
     expect(await res.json()).toEqual({ swept: 1200 })
     expect(h.rpcCalls).toHaveLength(3)
     expect(h.tables.flow_runs.every((r) => r.status === 'timed_out')).toBe(true)
+  })
+
+  it('accepts Vercel Cron bearer auth', async () => {
+    delete process.env.AUTOMATION_CRON_SECRET
+    process.env.CRON_SECRET = 'vercel-secret'
+    const res = await GET(
+      new Request('http://localhost/api/flows/cron', {
+        headers: { authorization: 'Bearer vercel-secret' },
+      }),
+    )
+    expect(res.status).toBe(200)
   })
 
   it('reports a failed scan', async () => {

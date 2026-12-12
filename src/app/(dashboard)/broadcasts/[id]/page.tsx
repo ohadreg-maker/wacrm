@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/supabase/paged-query';
 import { Broadcast, BroadcastRecipient, RecipientStatus } from '@/types';
 import { Button } from '@/components/ui/button';
+import { PhoneNumber } from '@/components/ui/ltr-text';
 import {
   Table,
   TableBody,
@@ -104,7 +105,7 @@ function FunnelChart({ steps }: { steps: FunnelStep[] }) {
                 />
                 <span className="absolute inset-0 flex items-center px-3 text-xs font-medium text-foreground">
                   {step.value.toLocaleString()}
-                  <span className="ml-2 text-muted-foreground/80">
+                  <span className="ms-2 text-muted-foreground/80">
                     ({pctOfSent}%)
                   </span>
                 </span>
@@ -351,7 +352,7 @@ export default function BroadcastDetailPage() {
             onClick={() => router.push('/broadcasts')}
             className="border-border"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="rtl:-scale-x-100 h-4 w-4" />
           </Button>
           <div>
             <div className="flex items-center gap-3">
@@ -607,7 +608,11 @@ export default function BroadcastDetailPage() {
                         {recipient.contact?.name ?? t('unknownContact')}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {recipient.contact?.phone ?? '-'}
+                        {recipient.contact?.phone ? (
+                          <PhoneNumber value={recipient.contact.phone} />
+                        ) : (
+                          '-'
+                        )}
                       </TableCell>
                       <TableCell>
                         <span

@@ -1,5 +1,6 @@
 import { createTranslator } from 'next-intl';
 import activeMessages from '@app-messages';
+import { resolveAppLocale } from '@/i18n/locales';
 
 /**
  * Translator for code that runs outside React — API route handlers,
@@ -15,8 +16,7 @@ import activeMessages from '@app-messages';
 type Catalogue = Record<string, unknown>;
 
 function loadCatalogue(): { locale: string; messages: Catalogue } {
-  const env = process.env.NEXT_PUBLIC_APP_LOCALE ?? '';
-  const locale = ['en', 'pt', 'es', 'ko'].includes(env) ? env : 'en';
+  const locale = resolveAppLocale();
   return { locale, messages: activeMessages as Catalogue };
 }
 

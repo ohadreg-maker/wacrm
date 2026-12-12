@@ -56,6 +56,17 @@ describe("dedupeByPhone", () => {
     expect(duplicates).toBe(1);
   });
 
+  it("keeps Israeli local numbers and rewrites them to E.164", () => {
+    const { unique, invalid } = dedupeByPhone([
+      { phone: "054-6598888", name: "Noa" },
+      { phone: "0546598888", name: "Noa again" },
+      { phone: "03-1234567", name: "Dan" },
+    ]);
+    expect(unique.map((r) => r.phone)).toEqual(["+972546598888", "+97231234567"]);
+    expect(unique.map((r) => r.name)).toEqual(["Noa", "Dan"]);
+    expect(invalid).toBe(0);
+  });
+
   it("drops rows without a leading + (no country code), counted as invalid", () => {
     // "4155551212" is a US national number to the person who exported the
     // CSV, but Meta would deliver it to +41 (Switzerland). Refusing it here

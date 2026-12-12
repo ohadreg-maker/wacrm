@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe';
 import { resolveImportTagIds } from '@/lib/contacts/resolve-import-tags';
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events';
-import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { parseInternationalPhone, toE164 } from '@/lib/whatsapp/phone-utils';
 import { parseReferral, type ContactReferralSource } from '@/lib/contacts/referral-source';
 
 /** Row select that embeds the contact's tags for serialization. */
@@ -118,14 +118,15 @@ export async function findOrCreateContact(
   auditUserId: string,
   input: ContactInput
 ): Promise<{ id: string; created: boolean }> {
-  // Raw integrator input: the leading `+` is required so the country
-  // code is explicit. A national-format number ("4155551212") would
-  // otherwise be persisted and then misdelivered on every later send
-  // (issue #586).
+  // Raw integrator input. A leading `+` makes the country code
+  // explicit. Israeli national numbers (054-6598888, 03-1234567) are
+  // also accepted and stored as E.164. Other national formats
+  // ("4155551212") would be persisted and then misdelivered (issue #586).
   const sanitized = parseInternationalPhone(input.phone);
-  if (!sanitized) {
+  const e164 = toE164(input.phone);
+  if (!sanitized || !e164) {
     throw new ContactError(
-      "'phone' must be an international phone number with a leading + and country code (e.g. +14155550123)",
+      "'phone' must be an international number with a leading + (e.g. +14155550123) or an Israeli number such as 054-6598888",
       400
     );
   }
@@ -138,8 +139,8 @@ export async function findOrCreateContact(
     .insert({
       account_id: accountId,
       user_id: auditUserId,
-      phone: sanitized,
-      name: input.name ?? sanitized,
+      phone: e164,
+      name: input.name ?? e164,
       email: input.email ?? null,
       company: input.company ?? null,
     })

@@ -28,6 +28,7 @@
  */
 
 import {
+  formatPhoneForDisplay,
   isValidE164,
   normalizePhone,
   sanitizePhoneForMeta,
@@ -157,7 +158,7 @@ export function contactHandle(contact: {
   wa_username?: string | null
   wa_user_id?: string | null
 }): string {
-  if (contact.phone?.trim()) return contact.phone
+  if (contact.phone?.trim()) return formatPhoneForDisplay(contact.phone)
   if (contact.wa_username?.trim()) return `@${contact.wa_username.trim()}`
   return contact.wa_user_id?.trim() ?? ''
 }
