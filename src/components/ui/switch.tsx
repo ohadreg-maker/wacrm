@@ -26,8 +26,11 @@ function Switch({
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none block h-4 w-4 rounded-full bg-card shadow-sm ring-0 transition-transform",
-          "data-[checked]:translate-x-4 data-[unchecked]:translate-x-0",
+          // Margin on the inline-start edge, not `translate-x`. The thumb
+          // already sits on the start side, which is the right under
+          // `dir="rtl"`; a physical translate pushes it off the track.
+          "pointer-events-none block h-4 w-4 shrink-0 rounded-full bg-card shadow-sm ring-0 transition-[margin-inline-start] duration-200",
+          "data-[checked]:ms-4",
         )}
       />
     </SwitchPrimitive.Root>
