@@ -225,6 +225,54 @@ BEGIN
     RAISE EXCEPTION 'storage_media_proxy_url does not rewrite public bucket URLs — migration 069 did not apply';
   END IF;
   IF (
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'messages'
+      AND column_name IN ('transcript', 'transcript_status', 'transcript_error', 'transcribed_at')
+  ) <> 4 THEN
+    RAISE EXCEPTION 'message transcript columns are missing — migration 072 did not apply';
+  END IF;
+  IF (
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'conversations'
+      AND column_name IN ('ai_summary', 'ai_summary_at')
+  ) <> 2 THEN
+    RAISE EXCEPTION 'conversation summary columns are missing — migration 072 did not apply';
+  END IF;
+  IF (
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ai_configs'
+      AND column_name IN ('transcription_api_key', 'transcription_model')
+  ) <> 2 THEN
+    RAISE EXCEPTION 'ai_configs transcription columns are missing — migration 072 did not apply';
+  END IF;
+  IF to_regclass('public.client_meetings') IS NULL THEN
+    RAISE EXCEPTION 'public.client_meetings is missing — migration 073 did not apply';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = 'client_meetings' AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'client_meetings row level security is not enabled — migration 073 did not apply';
+  END IF;
+  IF pg_get_functiondef('public.redeem_invitation(text)'::regprocedure)
+     NOT LIKE '%client_meetings%' THEN
+    RAISE EXCEPTION 'redeem_invitation does not guard client_meetings — migration 074 did not apply';
+  END IF;
+  IF (
+    SELECT COUNT(*) FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'client_meetings'
+      AND policyname IN (
+        'client_meetings_select',
+        'client_meetings_insert',
+        'client_meetings_update',
+        'client_meetings_delete'
+      )
+  ) <> 4 THEN
+    RAISE EXCEPTION 'client_meetings policies are missing — migration 073 did not apply';
+  END IF;
+
+  IF (
     SELECT COUNT(DISTINCT tgrelid) FROM pg_trigger
     WHERE tgname = 'normalize_storage_media_urls'
       AND tgrelid IN (

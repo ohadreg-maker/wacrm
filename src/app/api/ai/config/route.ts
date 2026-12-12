@@ -35,7 +35,7 @@ export async function GET() {
       // `api_key` is selected only to derive `has_key` — it is stripped
       // out below and never returned to the client.
       .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key',
+        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key, transcription_api_key, transcription_model',
       )
       .eq('account_id', accountId)
       .maybeSingle()
@@ -51,11 +51,12 @@ export async function GET() {
     if (!data) return NextResponse.json({ configured: false })
     // The keys are selected only to derive the has_* flags; neither is
     // returned to the client.
-    const { api_key, embeddings_api_key, ...safe } = data
+    const { api_key, embeddings_api_key, transcription_api_key, ...safe } = data
     return NextResponse.json({
       configured: true,
       has_key: !!api_key,
       has_embeddings_key: !!embeddings_api_key,
+      has_transcription_key: !!transcription_api_key,
       ...safe,
     })
   } catch (err) {
@@ -132,6 +133,17 @@ export async function POST(request: Request) {
         ? body.embeddings_api_key.trim()
         : ''
     const clearEmbeddingsKey = body.embeddings_api_key === null
+
+    const rawTranscriptionKey =
+      typeof body.transcription_api_key === 'string'
+        ? body.transcription_api_key.trim()
+        : ''
+    const clearTranscriptionKey = body.transcription_api_key === null
+    const transcriptionModelProvided = 'transcription_model' in body
+    const transcriptionModel =
+      typeof body.transcription_model === 'string' && body.transcription_model.trim()
+        ? body.transcription_model.trim().slice(0, 64)
+        : null
 
     // Reuse the stored key when the form didn't send a fresh one.
     const { data: existing } = await supabase
@@ -239,6 +251,14 @@ export async function POST(request: Request) {
       shared.embeddings_api_key = encrypt(rawEmbeddingsKey)
     } else if (clearEmbeddingsKey) {
       shared.embeddings_api_key = null
+    }
+    if (rawTranscriptionKey) {
+      shared.transcription_api_key = encrypt(rawTranscriptionKey)
+    } else if (clearTranscriptionKey) {
+      shared.transcription_api_key = null
+    }
+    if (transcriptionModelProvided) {
+      shared.transcription_model = transcriptionModel
     }
 
     if (existing) {

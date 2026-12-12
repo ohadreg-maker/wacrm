@@ -32,6 +32,8 @@ import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
 import { useTranslations } from 'next-intl';
 import { invalidateAiAccountStatus } from '@/lib/ai/account-status-cache';
+import { LAW_FIRM_INTAKE_PROMPT } from '@/lib/ai/law-firm-prompt';
+import { DEFAULT_TRANSCRIPTION_MODEL } from '@/lib/ai/transcription-key';
 
 const MASKED_KEY = '••••••••••••••••';
 
@@ -71,6 +73,10 @@ export function AiConfig() {
   const [embeddingsKey, setEmbeddingsKey] = useState('');
   const [embeddingsKeyEdited, setEmbeddingsKeyEdited] = useState(false);
   const [hasStoredEmbeddingsKey, setHasStoredEmbeddingsKey] = useState(false);
+  const [transcriptionKey, setTranscriptionKey] = useState('');
+  const [transcriptionKeyEdited, setTranscriptionKeyEdited] = useState(false);
+  const [hasStoredTranscriptionKey, setHasStoredTranscriptionKey] = useState(false);
+  const [transcriptionModel, setTranscriptionModel] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
   const [isActive, setIsActive] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
@@ -110,6 +116,10 @@ export function AiConfig() {
         setHasStoredEmbeddingsKey(Boolean(data.has_embeddings_key));
         setEmbeddingsKey(data.has_embeddings_key ? MASKED_KEY : '');
         setEmbeddingsKeyEdited(false);
+        setHasStoredTranscriptionKey(Boolean(data.has_transcription_key));
+        setTranscriptionKey(data.has_transcription_key ? MASKED_KEY : '');
+        setTranscriptionKeyEdited(false);
+        setTranscriptionModel(data.transcription_model ?? '');
       }
     } catch {
       toast.error(t('loadFailed'));
@@ -146,12 +156,17 @@ export function AiConfig() {
   const embeddingsKeyPayload = () =>
     embeddingsKeyEdited ? embeddingsKey.trim() || null : undefined;
 
+  const transcriptionKeyPayload = () =>
+    transcriptionKeyEdited ? transcriptionKey.trim() || null : undefined;
+
   const buildBody = () => ({
     provider,
     model: model.trim(),
     base_url: provider === 'openai_compatible' ? baseUrl.trim() : null,
     api_key: keyPayload(),
     embeddings_api_key: embeddingsKeyPayload(),
+    transcription_api_key: transcriptionKeyPayload(),
+    transcription_model: transcriptionModel.trim() || null,
     system_prompt: systemPrompt.trim() || null,
     is_active: isActive,
     auto_reply_enabled: autoReplyEnabled,
@@ -413,6 +428,46 @@ export function AiConfig() {
                 })}
               </p>
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="ai-transcription-key">
+                {t('transcriptionKey')}{' '}
+                <span className="font-normal text-muted-foreground">
+                  {t('transcriptionOptional')}
+                </span>
+              </Label>
+              <Input
+                id="ai-transcription-key"
+                type={showKey ? 'text' : 'password'}
+                value={transcriptionKey}
+                onChange={(e) => {
+                  setTranscriptionKey(e.target.value);
+                  setTranscriptionKeyEdited(true);
+                }}
+                onFocus={() => {
+                  if (!transcriptionKeyEdited && hasStoredTranscriptionKey) {
+                    setTranscriptionKey('');
+                    setTranscriptionKeyEdited(true);
+                  }
+                }}
+                placeholder="sk-... (OpenAI)"
+                disabled={disabled}
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">{t('transcriptionHint')}</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="ai-transcription-model">{t('transcriptionModel')}</Label>
+              <Input
+                id="ai-transcription-model"
+                value={transcriptionModel}
+                onChange={(e) => setTranscriptionModel(e.target.value)}
+                placeholder={DEFAULT_TRANSCRIPTION_MODEL}
+                disabled={disabled}
+              />
+              <p className="text-xs text-muted-foreground">{t('transcriptionModelHint')}</p>
+            </div>
           </CardContent>
         </Card>
 
@@ -425,7 +480,24 @@ export function AiConfig() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="ai-prompt">{t('businessContext')}</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="ai-prompt">{t('businessContext')}</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => {
+                    setSystemPrompt(LAW_FIRM_INTAKE_PROMPT);
+                    setIsActive(true);
+                    setAutoReplyEnabled(false);
+                    toast.success(t('lawFirmApplied'));
+                  }}
+                >
+                  {t('applyLawFirm')}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">{t('lawFirmHint')}</p>
               <Textarea
                 id="ai-prompt"
                 value={systemPrompt}

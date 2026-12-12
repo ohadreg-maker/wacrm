@@ -12,6 +12,7 @@ import {
   Bot,
   Crown,
   GitBranch,
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -92,6 +93,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
+  { href: "/digest", labelKey: "digest", icon: ClipboardList },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },

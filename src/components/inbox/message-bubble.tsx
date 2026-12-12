@@ -39,6 +39,7 @@ import {
   type TemplateMessageHeader,
 } from "@/lib/whatsapp/template-message-view";
 import { useTranslations } from "next-intl";
+import { MessageTranscript } from "./message-transcript";
 
 interface MessageBubbleProps {
   message: Message;
@@ -53,6 +54,7 @@ interface MessageBubbleProps {
    * stays inline and non-clickable.
    */
   onOpenMedia?: (messageId: string) => void;
+  onMessagePatch?: (updates: Partial<Message>) => void;
 }
 
 /**
@@ -168,6 +170,7 @@ function MessageContent({
   t,
   isAgent,
   onOpenMedia,
+  onMessagePatch,
 }: {
   message: Message;
   template: MessageTemplate | null;
@@ -175,6 +178,7 @@ function MessageContent({
   /** Outbound bubbles sit on the primary fill — badges must invert. */
   isAgent: boolean;
   onOpenMedia?: (messageId: string) => void;
+  onMessagePatch?: (updates: Partial<Message>) => void;
 }) {
   // Passed to the media bubbles as a no-arg callback; `undefined` when the
   // parent wired up no viewer, which is what makes them non-clickable.
@@ -228,6 +232,7 @@ function MessageContent({
           ) : (
             <MediaUnavailable label={t("audio")} t={t} />
           )}
+          <MessageTranscript message={message} onUpdated={onMessagePatch} />
         </div>
       );
 
@@ -379,6 +384,7 @@ export function MessageBubble({
   reactions,
   onToggleReaction,
   onOpenMedia,
+  onMessagePatch,
 }: MessageBubbleProps) {
   const t = useTranslations("Inbox.bubble");
 
@@ -416,6 +422,7 @@ export function MessageBubble({
           t={t}
           isAgent={isAgent}
           onOpenMedia={onOpenMedia}
+          onMessagePatch={onMessagePatch}
         />
         <div
           className={cn(

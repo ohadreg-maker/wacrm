@@ -41,7 +41,8 @@
     "defaultAvatar": "תמונת פרופיל",
     "menuProfile": "פרופיל",
     "menuSettings": "הגדרות",
-    "menuSignOut": "יציאה"
+    "menuSignOut": "יציאה",
+    "digest": "סיכום יומי"
   },
   "Header": {
     "dashboard": "לוח בקרה",
@@ -325,7 +326,8 @@
         "hoursOnly": "{value} שע׳",
         "days": "{value} ימ׳ {remainder} שע׳",
         "daysOnly": "{value} ימ׳"
-      }
+      },
+      "digestLink": "פתיחת הסיכום היומי"
     }
   },
   "Inbox": {
@@ -556,6 +558,55 @@
       "resumed": "ה-AI חודש.",
       "updateError": "לא ניתן היה לעדכן את עוזר ה-AI.",
       "networkError": "לא ניתן היה להגיע לשרת."
+    },
+    "transcript": {
+      "transcribe": "תמלל",
+      "retry": "תמלל מחדש",
+      "transcribing": "מתמלל…",
+      "failed": "התמלול נכשל.",
+      "noKey": "כדי לתמלל הודעות קוליות יש להוסיף מפתח OpenAI בהגדרות ה-AI.",
+      "tooLarge": "ההודעה הקולית ארוכה מדי לתמלול."
+    },
+    "summary": {
+      "title": "סיכום שיחה",
+      "action": "סכם שיחה",
+      "refresh": "רענן סיכום",
+      "loading": "מסכם…",
+      "empty": "עדיין אין סיכום.",
+      "failed": "לא ניתן לסכם את השיחה.",
+      "notConfigured": "הפעילו את עוזר ה-AI בהגדרות כדי לסכם שיחות.",
+      "noMessages": "אין עדיין טקסט או תמלול לסיכום.",
+      "practiceArea": "תחום",
+      "issue": "עיקר הפנייה",
+      "meeting": "העדפת פגישה",
+      "urgency": "דחיפות",
+      "missing": "פרטים חסרים",
+      "updated": "עודכן {when}"
+    },
+    "meetings": {
+      "title": "פגישות",
+      "add": "פגישה חדשה",
+      "loading": "טוען פגישות…",
+      "empty": "אין עדיין פגישות.",
+      "titleLabel": "כותרת",
+      "when": "תאריך ושעה (ישראל)",
+      "type": "סוג פגישה",
+      "homeVisit": "פגישת בית",
+      "zoom": "זום",
+      "office": "משרד",
+      "location": "כתובת או מיקום",
+      "zoomUrl": "קישור זום",
+      "notes": "הערות",
+      "save": "שמירת פגישה",
+      "update": "עדכון פגישה",
+      "cancelEdit": "ביטול",
+      "saved": "הפגישה נשמרה.",
+      "saveFailed": "שמירת הפגישה נכשלה.",
+      "edit": "עריכת פגישה",
+      "downloadIcs": "הורדת קובץ יומן",
+      "reminderPending": "תזכורת ממתינה",
+      "reminderSent": "התזכורת סומנה",
+      "reminderSkipped": "תזכורת דולגה"
     }
   },
   "PhoneCountrySelect": {
@@ -2251,7 +2302,15 @@
       "providerOpenAiCompatible": "API תואם OpenAI",
       "baseUrl": "Base URL",
       "baseUrlHint": "Base URL של ה-API התואם OpenAI, למשל https://api.groq.com/openai/v1. הנתיב /chat/completions מתווסף אוטומטית, אלא אם כללתם אותו בעצמכם.",
-      "missingBaseUrl": "הזינו את ה-Base URL של ה-API התואם OpenAI."
+      "missingBaseUrl": "הזינו את ה-Base URL של ה-API התואם OpenAI.",
+      "transcriptionKey": "מפתח תמלול קולי",
+      "transcriptionOptional": "(אופציונלי — הודעות קוליות בעברית)",
+      "transcriptionHint": "מפתח OpenAI שמשמש רק לתמלול. השאירו ריק כדי להשתמש במפתח הצ׳אט של OpenAI בחשבון, כשהספק הוא OpenAI.",
+      "transcriptionModel": "מודל תמלול",
+      "transcriptionModelHint": "ברירת המחדל היא gpt-4o-mini-transcribe. גם whisper-1 תומך בעברית.",
+      "applyLawFirm": "החל תבנית משרד עו״ד",
+      "lawFirmApplied": "תבנית הקבלה של המשרד הוחלה. המענה האוטומטי כבוי כדי שהתשובות יישארו טיוטות. שמרו כדי לשמור את השינוי.",
+      "lawFirmHint": "קבלת פניות בעברית לאהרוני ושות׳: תחומי עיסוק, פגישת בית או זום, בלי ייעוץ משפטי, והעברה לעורך דין בעניינים דחופים."
     },
     "aiKnowledge": {
       "loadFailed": "טעינת מאגר הידע נכשלה",
@@ -2303,6 +2362,15 @@
       "textPlaceholder": "טקסט ההודעה להוספה",
       "cancel": "ביטול",
       "save": "שמירה"
+    },
+    "lawFirm": {
+      "title": "תבניות עבודה למשרד עו״ד",
+      "description": "טעינת צינור טיפול, שדות איש קשר, תגיות תחום, ומענים מהירים בעברית. הרצה נוספת לא משכפלת פריטים שכבר קיימים.",
+      "action": "טען תבניות עבודה למשרד עו״ד",
+      "loading": "טוען…",
+      "done": "התבניות נטענו. נוספו {created}, כבר היו קיימים {skipped}.",
+      "failed": "טעינת התבניות נכשלה.",
+      "adminOnly": "רק מנהלים יכולים לטעון את התבניות."
     }
   },
   "SignupPage": {
@@ -3041,6 +3109,44 @@
       "submitFailed": "שליחת התבנית נכשלה.",
       "metaApiStatus": "שגיאת Meta API: {status}",
       "syncFailed": "סנכרון התבניות נכשל"
+    },
+    "transcription": {
+      "notFound": "ההודעה לא נמצאה",
+      "notAudio": "אפשר לתמלל רק הודעות שמע",
+      "noMedia": "להודעה הזו אין קובץ שמע לתמלול"
+    },
+    "summary": {
+      "conversationIdRequired": "conversation_id הוא שדה חובה",
+      "failed": "לא ניתן לסכם את השיחה",
+      "notConfigured": "עוזר ה-AI אינו מוגדר. הפעילו אותו בהגדרות ← עוזר AI.",
+      "noMessages": "אין עדיין טקסט או תמלול לסיכום."
+    },
+    "meetings": {
+      "contactRequired": "נדרש איש קשר",
+      "invalid": "בדקו את פרטי הפגישה ונסו שוב",
+      "notFound": "הפגישה לא נמצאה"
+    },
+    "digest": {
+      "failed": "לא ניתן לטעון את הסיכום"
     }
+  },
+  "Digest": {
+    "title": "סיכום יומי",
+    "description": "פניות חדשות מ-24 השעות האחרונות, שיחות שממתינות למענה, עסקאות שנתקעו, ופגישות ב-48 השעות הקרובות.",
+    "refresh": "רענון",
+    "loading": "טוען את הסיכום…",
+    "loadFailed": "לא ניתן לטעון את הסיכום.",
+    "newLeads": "פניות חדשות",
+    "newLeadsHint": "אנשי קשר שנוצרו ב-24 השעות האחרונות.",
+    "newLeadsEmpty": "אין פניות חדשות ב-24 השעות האחרונות.",
+    "awaiting": "ממתינות למענה",
+    "awaitingEmpty": "אין שיחות שממתינות למענה.",
+    "stalled": "עסקאות שנתקעו",
+    "stalledHint": "עסקאות פתוחות בלי עדכון במשך 7 ימים.",
+    "stalledEmpty": "אין עסקאות שנתקעו.",
+    "meetings": "פגישות קרובות",
+    "meetingsHint": "48 השעות הקרובות, לפי שעון ישראל.",
+    "meetingsEmpty": "אין פגישות ב-48 השעות הקרובות.",
+    "unnamed": "איש קשר ללא שם"
   }
 }

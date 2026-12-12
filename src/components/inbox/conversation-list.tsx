@@ -8,6 +8,7 @@ import {
   normalizeConversations,
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { searchConversationIdsByText } from "@/lib/inbox/message-search";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, X, SquarePen } from "lucide-react";
@@ -74,6 +75,10 @@ export function ConversationList({
   ], [t]);
 
   const [search, setSearch] = useState("");
+  const [messageHits, setMessageHits] = useState<{ query: string; ids: string[] }>({
+    query: "",
+    ids: [],
+  });
   const [filter, setFilter] = useState<InboxFilter>(initialFilter);
   const [now, setNow] = useState(() => Date.now());
 
@@ -189,16 +194,38 @@ export function ConversationList({
 
     if (search.trim()) {
       const q = search.toLowerCase();
+      const transcriptIds =
+        messageHits.query === search.trim() ? new Set(messageHits.ids) : new Set<string>();
       result = result.filter((c) => {
         const name = c.contact?.name?.toLowerCase() ?? "";
         const phone = c.contact?.phone?.toLowerCase() ?? "";
         const lastMsg = c.last_message_text?.toLowerCase() ?? "";
-        return name.includes(q) || phone.includes(q) || lastMsg.includes(q);
+        return (
+          name.includes(q) ||
+          phone.includes(q) ||
+          lastMsg.includes(q) ||
+          transcriptIds.has(c.id)
+        );
       });
     }
 
     return result;
-  }, [conversations, filter, now, search, selectedTagIds, selectedCompany]);
+  }, [conversations, filter, now, search, selectedTagIds, selectedCompany, messageHits]);
+
+  useEffect(() => {
+    const query = search.trim();
+    if (query.length < 2) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void searchConversationIdsByText(createClient(), query).then((ids) => {
+        if (!cancelled) setMessageHits({ query, ids });
+      });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [search]);
 
   const toggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>

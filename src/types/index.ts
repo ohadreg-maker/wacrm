@@ -198,6 +198,9 @@ export interface Conversation {
   ai_autoreply_disabled?: boolean;
   ai_reply_count?: number;
   ai_handoff_summary?: string | null;
+  /** Cached intake summary (migration 072). */
+  ai_summary?: string | null;
+  ai_summary_at?: string | null;
 }
 
 // ============================================================
@@ -283,6 +286,15 @@ export interface Message {
   error_code?: number | null;
   error_title?: string | null;
   error_details?: string | null;
+  /**
+   * Speech-to-text for an audio message (migration 072). Null until a
+   * transcription succeeds. `transcript_status` is pending, ready,
+   * failed, or skipped.
+   */
+  transcript?: string | null;
+  transcript_status?: 'pending' | 'ready' | 'failed' | 'skipped' | null;
+  transcript_error?: string | null;
+  transcribed_at?: string | null;
 }
 
 export type ReactionActor = 'customer' | 'agent';
