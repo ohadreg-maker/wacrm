@@ -5,7 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { canSendMessages } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
-import type { Contact, Deal, ContactNote, Tag } from "@/types";
+import type { Contact, Conversation, Deal, ContactNote, Tag } from "@/types";
+import { ConversationSummaryCard } from "./conversation-summary";
+import { ContactMeetings } from "./contact-meetings";
 import {
   Phone,
   Mail,
@@ -39,9 +41,10 @@ import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  conversation: Conversation | null;
 }
 
-export function ContactSidebar({ contact }: ContactSidebarProps) {
+export function ContactSidebar({ contact, conversation }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const dateLocale = getDateLocale(useLocale());
   const tThread = useTranslations("Inbox.messageThread");
@@ -223,6 +226,15 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
               </div>
             )}
           </div>
+
+          {conversation ? (
+            <>
+              <div className="my-4 border-t border-border" />
+              <ConversationSummaryCard conversation={conversation} />
+              <div className="my-4 border-t border-border" />
+              <ContactMeetings contactId={contact.id} conversation={conversation} />
+            </>
+          ) : null}
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />

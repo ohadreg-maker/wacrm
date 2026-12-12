@@ -46,6 +46,7 @@ describe('serializeMessage', () => {
     const outMsg = serializeMessage(inbound);
     expect(outMsg.direction).toBe('inbound');
     expect(outMsg.whatsapp_message_id).toBe('wamid.123');
+    expect(outMsg.transcript).toBeNull();
     expect(outMsg).not.toHaveProperty('message_id');
 
     const agent = { ...inbound, sender_type: 'agent' } as unknown as Message;

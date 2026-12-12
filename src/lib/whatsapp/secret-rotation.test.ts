@@ -137,7 +137,7 @@ describe('planning', () => {
   it('covers every encrypted column the app writes', () => {
     expect(ENCRYPTED_COLUMNS.map(({ table, columns }) => `${table}:${columns.join(',')}`)).toEqual([
       'whatsapp_config:access_token,verify_token',
-      'ai_configs:api_key,embeddings_api_key',
+      'ai_configs:api_key,embeddings_api_key,transcription_api_key',
       'webhook_endpoints:secret',
     ])
   })

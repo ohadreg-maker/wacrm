@@ -41,7 +41,8 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "digest": "Daily digest"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -325,7 +326,8 @@
         "hoursOnly": "{value}시간",
         "days": "{value}일 {remainder}시간",
         "daysOnly": "{value}일"
-      }
+      },
+      "digestLink": "Open the daily digest"
     }
   },
   "Inbox": {
@@ -556,6 +558,55 @@
       "resumed": "AI가 재개되었습니다.",
       "updateError": "AI 어시스턴트를 업데이트하지 못했습니다.",
       "networkError": "서버에 연결할 수 없습니다."
+    },
+    "transcript": {
+      "transcribe": "Transcribe",
+      "retry": "Transcribe again",
+      "transcribing": "Transcribing…",
+      "failed": "Transcription failed.",
+      "noKey": "Add an OpenAI key in AI settings to transcribe voice notes.",
+      "tooLarge": "This voice note is too long to transcribe."
+    },
+    "summary": {
+      "title": "Conversation summary",
+      "action": "Summarize conversation",
+      "refresh": "Refresh summary",
+      "loading": "Summarizing…",
+      "empty": "No summary yet.",
+      "failed": "Could not summarize this conversation.",
+      "notConfigured": "Turn on the AI assistant in Settings to summarize conversations.",
+      "noMessages": "There is no text or transcript to summarize yet.",
+      "practiceArea": "Practice area",
+      "issue": "Main issue",
+      "meeting": "Meeting preference",
+      "urgency": "Urgency",
+      "missing": "Missing details",
+      "updated": "Updated {when}"
+    },
+    "meetings": {
+      "title": "Meetings",
+      "add": "New meeting",
+      "loading": "Loading meetings…",
+      "empty": "No meetings yet.",
+      "titleLabel": "Title",
+      "when": "Date and time (Israel)",
+      "type": "Meeting type",
+      "homeVisit": "Home visit",
+      "zoom": "Zoom",
+      "office": "Office",
+      "location": "Address or location",
+      "zoomUrl": "Zoom link",
+      "notes": "Notes",
+      "save": "Save meeting",
+      "update": "Update meeting",
+      "cancelEdit": "Cancel",
+      "saved": "Meeting saved.",
+      "saveFailed": "Could not save the meeting.",
+      "edit": "Edit meeting",
+      "downloadIcs": "Download calendar file",
+      "reminderPending": "Reminder pending",
+      "reminderSent": "Reminder marked",
+      "reminderSkipped": "Reminder skipped"
     }
   },
   "PhoneCountrySelect": {
@@ -2251,7 +2302,15 @@
       "providerOpenAiCompatible": "OpenAI 호환 API",
       "baseUrl": "기본 URL",
       "baseUrlHint": "OpenAI 호환 API의 기본 URL입니다. 예: https://api.groq.com/openai/v1. /chat/completions 경로는 직접 입력하지 않는 경우 자동으로 추가됩니다.",
-      "missingBaseUrl": "OpenAI 호환 API의 기본 URL을 입력하세요."
+      "missingBaseUrl": "OpenAI 호환 API의 기본 URL을 입력하세요.",
+      "transcriptionKey": "Voice transcription key",
+      "transcriptionOptional": "(optional — Hebrew voice notes)",
+      "transcriptionHint": "An OpenAI key used only for Whisper. Leave blank to use this account’s OpenAI chat key when the provider is OpenAI.",
+      "transcriptionModel": "Transcription model",
+      "transcriptionModelHint": "Defaults to gpt-4o-mini-transcribe. whisper-1 also supports Hebrew.",
+      "applyLawFirm": "Apply law-firm intake prompt",
+      "lawFirmApplied": "Law-firm intake prompt applied. Auto-reply is off so replies stay drafts. Save to keep it.",
+      "lawFirmHint": "Hebrew intake for Aharoni & Aharoni: practice areas, home visit or Zoom, no legal advice, and a handoff for urgent matters."
     },
     "aiKnowledge": {
       "loadFailed": "지식베이스를 불러오지 못했습니다",
@@ -2303,6 +2362,15 @@
       "textPlaceholder": "삽입할 메시지 텍스트",
       "cancel": "취소",
       "save": "저장"
+    },
+    "lawFirm": {
+      "title": "Law-firm starter pack",
+      "description": "Load a pipeline, contact fields, practice-area tags, and Hebrew quick replies for the firm. Running it again does not duplicate what is already there.",
+      "action": "Load law-firm starter pack",
+      "loading": "Loading…",
+      "done": "Starter pack loaded. Added {created}, already present {skipped}.",
+      "failed": "Could not load the starter pack.",
+      "adminOnly": "Only admins can load the starter pack."
     }
   },
   "SignupPage": {
@@ -3041,6 +3109,44 @@
       "submitFailed": "템플릿을 제출하지 못했습니다.",
       "metaApiStatus": "Meta API 오류: {status}",
       "syncFailed": "템플릿을 동기화하지 못했습니다"
+    },
+    "transcription": {
+      "notFound": "Message not found",
+      "notAudio": "Only audio messages can be transcribed",
+      "noMedia": "This message has no audio file to transcribe"
+    },
+    "summary": {
+      "conversationIdRequired": "conversation_id is required",
+      "failed": "Could not summarize the conversation",
+      "notConfigured": "AI assistant is not set up. Enable it in Settings → AI Assistant.",
+      "noMessages": "There is no text or transcript to summarize yet."
+    },
+    "meetings": {
+      "contactRequired": "A contact is required",
+      "invalid": "Check the meeting details and try again",
+      "notFound": "Meeting not found"
+    },
+    "digest": {
+      "failed": "Could not load the digest"
     }
+  },
+  "Digest": {
+    "title": "Daily digest",
+    "description": "New leads from the last 24 hours, chats waiting for a reply, stalled deals, and meetings in the next 48 hours.",
+    "refresh": "Refresh",
+    "loading": "Loading the digest…",
+    "loadFailed": "Could not load the digest.",
+    "newLeads": "New leads",
+    "newLeadsHint": "Contacts created in the last 24 hours.",
+    "newLeadsEmpty": "No new leads in the last 24 hours.",
+    "awaiting": "Awaiting reply",
+    "awaitingEmpty": "Nobody is waiting for a reply.",
+    "stalled": "Stalled deals",
+    "stalledHint": "Open deals with no update for 7 days.",
+    "stalledEmpty": "No stalled deals.",
+    "meetings": "Upcoming meetings",
+    "meetingsHint": "The next 48 hours, Israel time.",
+    "meetingsEmpty": "No meetings in the next 48 hours.",
+    "unnamed": "Unnamed contact"
   }
 }

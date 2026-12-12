@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
@@ -150,6 +151,13 @@ function DashboardPageInner() {
         range={range}
         onRangeChange={handleRangeChange}
       />
+
+      <Link
+        href="/digest"
+        className="inline-flex text-sm font-medium text-primary hover:underline"
+      >
+        {t('digestLink')}
+      </Link>
 
       {data && needsSetup(data.setup) ? (
         <SetupChecklist setup={data.setup} />

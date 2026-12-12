@@ -1269,6 +1269,7 @@ export function MessageThread({
                           reactions={msgReactions}
                           onToggleReaction={handlePillToggle}
                           onOpenMedia={handleMediaChange}
+                          onMessagePatch={(updates) => onUpdateMessage(msg.id, updates)}
                         />
                       </MessageActions>
                     );

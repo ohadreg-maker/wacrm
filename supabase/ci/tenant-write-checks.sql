@@ -26,6 +26,16 @@ BEGIN
   VALUES ('e0000000-0000-4000-8000-00000000000a', 'd0000000-0000-4000-8000-00000000000a', 'customer', 'original');
   INSERT INTO whatsapp_config (user_id, account_id, phone_number_id, access_token)
   VALUES ('a0000000-0000-4000-8000-000000000001', v_a, '100000000000001', 'enc');
+  INSERT INTO client_meetings (id, account_id, contact_id, title, starts_at, meeting_type)
+  VALUES (
+    '91000000-0000-4000-8000-00000000000b',
+    v_b,
+    'c0000000-0000-4000-8000-00000000000b',
+    'foreign meeting',
+    now(),
+    'office'
+  );
+
   INSERT INTO pipelines (id, user_id, account_id, name)
   VALUES ('f0000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000001', v_a, 'A pipeline'),
          ('f0000000-0000-4000-8000-00000000000b', 'b0000000-0000-4000-8000-000000000002', v_b, 'B pipeline');
@@ -96,6 +106,33 @@ BEGIN
     RAISE EXCEPTION 'an admin inserted a whatsapp_config row directly';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+
+  INSERT INTO client_meetings (account_id, contact_id, title, starts_at, meeting_type)
+  VALUES (
+    current_setting('ci.account_a')::uuid,
+    'c0000000-0000-4000-8000-00000000000a',
+    'own meeting',
+    now() + interval '1 day',
+    'zoom'
+  );
+
+  BEGIN
+    INSERT INTO client_meetings (account_id, contact_id, title, starts_at, meeting_type)
+    VALUES (
+      current_setting('ci.account_b')::uuid,
+      'c0000000-0000-4000-8000-00000000000b',
+      'stolen meeting',
+      now(),
+      'home_visit'
+    );
+    RAISE EXCEPTION 'a meeting was inserted into another account';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  SELECT count(*) INTO v_count FROM client_meetings;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'client_meetings leaked across accounts (saw %)', v_count;
+  END IF;
 
   v_pipeline := public.dashboard_overview(30, 'UTC') -> 'pipeline';
   IF (SELECT (s ->> 'dealCount')::int FROM jsonb_array_elements(v_pipeline -> 'stages') s

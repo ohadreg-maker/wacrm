@@ -24,6 +24,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { transcribeStoredAudio } from '@/lib/ai/transcribe-message'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -974,6 +975,20 @@ async function processMessage(
     content_type: contentType,
     text: contentText,
   })
+
+  // Voice notes are transcribed after the message is stored and after
+  // automations have run. A missing key or a provider error is recorded
+  // on the row and never fails this delivery.
+  if (contentType === 'audio' && mediaUrl && insertedRows[0]?.id) {
+    await transcribeStoredAudio({
+      accountId,
+      messageId: insertedRows[0].id,
+      conversationId: conversation.id,
+      mediaUrl,
+      mediaType,
+      accessToken,
+    })
+  }
 }
 
 async function parseMessageContent(
