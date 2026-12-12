@@ -245,6 +245,13 @@ BEGIN
   ) <> 2 THEN
     RAISE EXCEPTION 'ai_configs transcription columns are missing — migration 072 did not apply';
   END IF;
+  IF (
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ai_configs'
+      AND column_name = 'transcription_base_url'
+  ) <> 1 THEN
+    RAISE EXCEPTION 'ai_configs.transcription_base_url is missing — migration 075 did not apply';
+  END IF;
   IF to_regclass('public.client_meetings') IS NULL THEN
     RAISE EXCEPTION 'public.client_meetings is missing — migration 073 did not apply';
   END IF;

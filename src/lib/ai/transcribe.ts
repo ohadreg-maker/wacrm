@@ -1,27 +1,46 @@
-import {
-  TRANSCRIPTION_FALLBACK_MODEL,
-  TRANSCRIPTION_LANGUAGE,
-} from './transcription-key'
+import { isBlockedDestinationError, pinnedFetch } from '@/lib/webhooks/pinned-fetch'
+import { isDeliverableUrl } from '@/lib/webhooks/ssrf'
 import { filenameForAudioMime } from './audio-bytes'
+import { allowedPrivateHosts, openAiCompatibleRoot } from './providers/openai-compatible'
+import {
+  OPENAI_TRANSCRIPTION_URL,
+  TRANSCRIPTION_FALLBACK_MODEL,
+  resolveTranscriptionLanguage,
+} from './transcription-key'
 
 export interface TranscribeAudioArgs {
   apiKey: string
   model: string
+  /**
+   * Model to try once when the first model is rejected.
+   * Omit to keep the OpenAI fallback (`whisper-1`).
+   * Pass null to send the configured model only.
+   */
+  fallbackModel?: string | null
+  /** Full `/audio/transcriptions` URL. Defaults to OpenAI. */
+  url?: string
   bytes: Uint8Array
   mimeType: string
-  language?: string
-  fetchImpl?: typeof fetch
+  /** ISO-639-1 code, `auto` to omit, or omit the field for Hebrew. */
+  language?: string | null
+  fetchImpl?: TranscriptionFetch
 }
 
 export type TranscribeAudioResult =
   | { ok: true; text: string; model: string }
   | { ok: false; code: 'provider_failed' | 'empty' }
 
-const TRANSCRIBE_URL = 'https://api.openai.com/v1/audio/transcriptions'
 const TIMEOUT_MS = 45_000
 
-function shouldFallback(status: number, body: string, model: string): boolean {
-  if (model === TRANSCRIPTION_FALLBACK_MODEL) return false
+type TranscriptionFetch = (url: string, init: RequestInit) => Promise<Response>
+
+function shouldFallback(
+  status: number,
+  body: string,
+  model: string,
+  fallbackModel: string | null,
+): boolean {
+  if (!fallbackModel || model === fallbackModel) return false
   if (status === 404) return true
   if (status !== 400) return false
   const lower = body.toLowerCase()
@@ -32,10 +51,51 @@ function shouldFallback(status: number, body: string, model: string): boolean {
   )
 }
 
+async function productionFetch(url: string, init: RequestInit): Promise<Response> {
+  const allowPrivateHosts = allowedPrivateHosts()
+  let deliverable = false
+  try {
+    deliverable = await isDeliverableUrl(url, { allowPrivateHosts })
+  } catch {
+    deliverable = false
+  }
+  if (!deliverable) throw new Error('transcription endpoint is not a public URL')
+
+  const headers =
+    init.headers &&
+    typeof init.headers === 'object' &&
+    !Array.isArray(init.headers) &&
+    !(init.headers instanceof Headers)
+      ? (init.headers as Record<string, string>)
+      : {}
+  if (!(init.body instanceof FormData)) throw new Error('transcription body must be form data')
+
+  try {
+    return await pinnedFetch(
+      url,
+      {
+        method: 'POST',
+        redirect: 'manual',
+        headers,
+        body: init.body,
+        signal: init.signal ?? undefined,
+      },
+      { allowPrivateHosts },
+    )
+  } catch (err) {
+    if (isBlockedDestinationError(err)) {
+      throw new Error('transcription endpoint is not a public URL')
+    }
+    throw err
+  }
+}
+
 async function postTranscription(
   args: TranscribeAudioArgs,
   model: string,
-  fetchImpl: typeof fetch,
+  url: string,
+  language: string | null,
+  fetchImpl: TranscriptionFetch,
 ): Promise<{ ok: true; text: string } | { ok: false; status: number; body: string }> {
   const form = new FormData()
   const copy = new Uint8Array(args.bytes.byteLength)
@@ -44,9 +104,10 @@ async function postTranscription(
   form.append('file', blob, filenameForAudioMime(args.mimeType))
   form.append('model', model)
   form.append('response_format', 'json')
-  if (args.language) form.append('language', args.language)
+  // Groq Whisper uses ISO-639-1. `he` is Hebrew. Omit the field for auto-detect.
+  if (language) form.append('language', language)
 
-  const response = await fetchImpl(TRANSCRIBE_URL, {
+  const response = await fetchImpl(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${args.apiKey}` },
     body: form,
@@ -65,35 +126,44 @@ async function postTranscription(
 }
 
 /**
- * Transcribe one audio blob with the account's OpenAI key.
- * Tries the configured model (default gpt-4o-mini-transcribe) and, when
- * that model rejects the request, retries once with whisper-1.
+ * Transcribe one audio blob.
+ * OpenAI defaults retry with whisper-1. Groq defaults
+ * (`whisper-large-v3-turbo`) retry with whisper-large-v3. A custom
+ * model on a non-OpenAI endpoint is not retried with an OpenAI model.
  */
 export async function transcribeAudio(
   args: TranscribeAudioArgs,
 ): Promise<TranscribeAudioResult> {
-  const fetchImpl = args.fetchImpl ?? fetch
-  const language = args.language ?? TRANSCRIPTION_LANGUAGE
-  const withLanguage = { ...args, language }
+  const endpoint = args.url?.trim() || OPENAI_TRANSCRIPTION_URL
   try {
-    const first = await postTranscription(withLanguage, args.model, fetchImpl)
+    openAiCompatibleRoot(endpoint)
+  } catch (err) {
+    console.error(
+      '[transcribe] rejected transcription URL:',
+      err instanceof Error ? err.message : err,
+    )
+    return { ok: false, code: 'provider_failed' }
+  }
+
+  const fetchImpl = args.fetchImpl ?? productionFetch
+  const language = resolveTranscriptionLanguage(args.language)
+  const fallbackModel =
+    args.fallbackModel === undefined ? TRANSCRIPTION_FALLBACK_MODEL : args.fallbackModel
+  try {
+    const first = await postTranscription(args, args.model, endpoint, language, fetchImpl)
     if (first.ok) {
       return first.text
         ? { ok: true, text: first.text, model: args.model }
         : { ok: false, code: 'empty' }
     }
-    if (!shouldFallback(first.status, first.body, args.model)) {
+    if (!fallbackModel || !shouldFallback(first.status, first.body, args.model, fallbackModel)) {
       return { ok: false, code: 'provider_failed' }
     }
-    const second = await postTranscription(
-      withLanguage,
-      TRANSCRIPTION_FALLBACK_MODEL,
-      fetchImpl,
-    )
+    const second = await postTranscription(args, fallbackModel, endpoint, language, fetchImpl)
     if (!second.ok || !second.text) {
       return { ok: false, code: second.ok ? 'empty' : 'provider_failed' }
     }
-    return { ok: true, text: second.text, model: TRANSCRIPTION_FALLBACK_MODEL }
+    return { ok: true, text: second.text, model: fallbackModel }
   } catch (err) {
     console.error(
       '[transcribe] provider request failed:',

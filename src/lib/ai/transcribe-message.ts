@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { supabaseAdmin } from './admin-client'
 import { loadAudioBytes } from './audio-bytes'
+import { allowedPrivateHosts } from './providers/openai-compatible'
 import { transcribeAudio } from './transcribe'
 import { pickTranscriptionKey } from './transcription-key'
 
@@ -22,7 +23,9 @@ interface MessagePatch {
 async function loadCredentials(db: SupabaseClient, accountId: string) {
   const { data, error } = await db
     .from('ai_configs')
-    .select('provider, api_key, transcription_api_key, transcription_model')
+    .select(
+      'provider, api_key, base_url, transcription_api_key, transcription_model, transcription_base_url',
+    )
     .eq('account_id', accountId)
     .maybeSingle()
   if (error || !data) return null
@@ -46,8 +49,11 @@ async function loadCredentials(db: SupabaseClient, accountId: string) {
   return pickTranscriptionKey({
     provider: data.provider,
     chatApiKey: chat,
+    chatBaseUrl: data.base_url,
     dedicatedKey: dedicated,
+    transcriptionBaseUrl: data.transcription_base_url,
     model: data.transcription_model,
+    allowHttpHosts: allowedPrivateHosts(),
   })
 }
 
@@ -129,6 +135,8 @@ export async function transcribeStoredAudio(input: {
     const result = await transcribeAudio({
       apiKey: credentials.apiKey,
       model: credentials.model,
+      fallbackModel: credentials.fallbackModel,
+      url: credentials.url,
       bytes: audio.bytes,
       mimeType: audio.mime,
     })

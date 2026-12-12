@@ -1,3 +1,8 @@
+import {
+  CompatibleBaseUrlError,
+  normalizeHost,
+  parseOpenAiCompatibleRoot,
+} from '../compatible-base-url'
 import { AiError, type ProviderResult } from '../types'
 import { MAX_OUTPUT_TOKENS } from '../defaults'
 import {
@@ -15,11 +20,7 @@ const t = getT('LibErrors')
 
 const PRIVATE_HOST_ALLOWLIST_ENV = 'AI_PROVIDER_ALLOWED_PRIVATE_HOSTS'
 
-function normalizeHost(host: string): string {
-  return host.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
-}
-
-function allowedPrivateHosts(): Set<string> {
+export function allowedPrivateHosts(): Set<string> {
   return new Set(
     (process.env[PRIVATE_HOST_ALLOWLIST_ENV] ?? '')
       .split(',')
@@ -35,57 +36,40 @@ function blockedUrlError(): AiError {
   })
 }
 
-export function normalizeOpenAiCompatibleBaseUrl(baseUrl: string): string {
-  const value = baseUrl.trim().replace(/\/+$/, '')
-  if (!value) {
-    throw new AiError(t('ai.compatBaseUrlRequired'), {
-      code: 'invalid_base_url',
-      status: 400,
-    })
+function toAiError(err: CompatibleBaseUrlError): AiError {
+  const code = 'invalid_base_url' as const
+  const status = 400
+  switch (err.issue) {
+    case 'required':
+      return new AiError(t('ai.compatBaseUrlRequired'), { code, status })
+    case 'invalid':
+      return new AiError(t('ai.compatBaseUrlInvalid'), { code, status })
+    case 'protocol':
+      return new AiError(t('ai.compatBaseUrlProtocol'), { code, status })
+    case 'https':
+      return new AiError(t('ai.compatBaseUrlHttpsRequired', { envVar: PRIVATE_HOST_ALLOWLIST_ENV }), {
+        code,
+        status,
+      })
+    case 'credentials':
+      return new AiError(t('ai.compatBaseUrlCredentials'), { code, status })
+    case 'query':
+      return new AiError(t('ai.compatBaseUrlQuery'), { code, status })
   }
+}
 
-  let parsed: URL
+/** Validated provider root, without `/chat/completions` or `/audio/transcriptions`. */
+export function openAiCompatibleRoot(baseUrl: string): string {
   try {
-    parsed = new URL(value)
-  } catch {
-    throw new AiError(t('ai.compatBaseUrlInvalid'), {
-      code: 'invalid_base_url',
-      status: 400,
-    })
+    return parseOpenAiCompatibleRoot(baseUrl, { allowHttpHosts: allowedPrivateHosts() })
+  } catch (err) {
+    if (err instanceof CompatibleBaseUrlError) throw toAiError(err)
+    throw err
   }
+}
 
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new AiError(t('ai.compatBaseUrlProtocol'), {
-      code: 'invalid_base_url',
-      status: 400,
-    })
-  }
-
-  if (parsed.protocol === 'http:' && !allowedPrivateHosts().has(normalizeHost(parsed.hostname))) {
-    throw new AiError(t('ai.compatBaseUrlHttpsRequired', { envVar: PRIVATE_HOST_ALLOWLIST_ENV }), {
-      code: 'invalid_base_url',
-      status: 400,
-    })
-  }
-
-  if (parsed.username || parsed.password) {
-    throw new AiError(t('ai.compatBaseUrlCredentials'), {
-      code: 'invalid_base_url',
-      status: 400,
-    })
-  }
-
-  if (parsed.search || parsed.hash) {
-    throw new AiError(t('ai.compatBaseUrlQuery'), {
-      code: 'invalid_base_url',
-      status: 400,
-    })
-  }
-
-  const normalized = parsed.toString().replace(/\/+$/, '')
-  return normalized.endsWith('/chat/completions')
-    ? normalized
-    : `${normalized}/chat/completions`
+export function normalizeOpenAiCompatibleBaseUrl(baseUrl: string): string {
+  return `${openAiCompatibleRoot(baseUrl)}/chat/completions`
 }
 
 interface OpenAiCompatibleResponse {

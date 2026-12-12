@@ -9,7 +9,11 @@ import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { validateAiCredentials } from '@/lib/ai/validate'
 import { embedTexts } from '@/lib/ai/embeddings'
 import { AiError, type AiProvider } from '@/lib/ai/types'
-import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
+import {
+  normalizeOpenAiCompatibleBaseUrl,
+  openAiCompatibleRoot,
+} from '@/lib/ai/providers/openai-compatible'
+import { TRANSCRIPTION_MODEL_MAX } from '@/lib/ai/transcription-key'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
 import { getT } from '@/lib/i18n/translate'
 
@@ -35,7 +39,7 @@ export async function GET() {
       // `api_key` is selected only to derive `has_key` — it is stripped
       // out below and never returned to the client.
       .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key, transcription_api_key, transcription_model',
+        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key, transcription_api_key, transcription_model, transcription_base_url',
       )
       .eq('account_id', accountId)
       .maybeSingle()
@@ -142,8 +146,21 @@ export async function POST(request: Request) {
     const transcriptionModelProvided = 'transcription_model' in body
     const transcriptionModel =
       typeof body.transcription_model === 'string' && body.transcription_model.trim()
-        ? body.transcription_model.trim().slice(0, 64)
+        ? body.transcription_model.trim().slice(0, TRANSCRIPTION_MODEL_MAX)
         : null
+    const transcriptionBaseUrlProvided = 'transcription_base_url' in body
+    let transcriptionBaseUrl: string | null = null
+    if (transcriptionBaseUrlProvided) {
+      const rawBase =
+        typeof body.transcription_base_url === 'string' ? body.transcription_base_url.trim() : ''
+      if (rawBase) {
+        try {
+          transcriptionBaseUrl = openAiCompatibleRoot(rawBase)
+        } catch (err) {
+          return bad(err instanceof AiError ? err.message : t('ai.baseUrlInvalid'))
+        }
+      }
+    }
 
     // Reuse the stored key when the form didn't send a fresh one.
     const { data: existing } = await supabase
@@ -259,6 +276,9 @@ export async function POST(request: Request) {
     }
     if (transcriptionModelProvided) {
       shared.transcription_model = transcriptionModel
+    }
+    if (transcriptionBaseUrlProvided) {
+      shared.transcription_base_url = transcriptionBaseUrl
     }
 
     if (existing) {
