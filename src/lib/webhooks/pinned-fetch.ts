@@ -1,6 +1,6 @@
 import dns from 'node:dns'
 import { isIP, type LookupFunction } from 'node:net'
-import { Agent, buildConnector, fetch as undiciFetch } from 'undici'
+import { Agent, buildConnector, fetch as undiciFetch, FormData as UndiciFormData } from 'undici'
 import { isPrivateOrReservedIp, normalizedHostSet, type DeliverableUrlOptions } from './ssrf'
 
 export const BLOCKED_DESTINATION_CODE = 'ERR_BLOCKED_DESTINATION'
@@ -87,6 +87,36 @@ function agentFor(options: DeliverableUrlOptions): Agent {
   return agent
 }
 
+/**
+ * undici's `fetch` only multipart-encodes undici's own `FormData`.
+ * Node's global `FormData` is a different class: undici posts it as the
+ * literal text `[object FormData]` with `Content-Type: text/plain`.
+ * Groq then has no audio file and rejects the transcription.
+ * Copy each field across before the request leaves.
+ */
+async function bodyForUndici(
+  body: string | FormData | undefined,
+): Promise<string | UndiciFormData | undefined> {
+  if (!(body instanceof FormData)) return body
+  const copy = new UndiciFormData()
+  for (const [name, value] of body.entries()) {
+    if (typeof value === 'string') {
+      copy.append(name, value)
+      continue
+    }
+    const bytes = new Uint8Array(await value.arrayBuffer())
+    // Keep the caller's type, but never a raw parameter or a CR/LF —
+    // both are written into the part header verbatim.
+    const type = value.type.split(';')[0]?.trim().toLowerCase() ?? ''
+    const blob =
+      type && !/[\r\n\0]/.test(type) && /^[\w.+-]+\/[\w.+-]+$/.test(type)
+        ? new Blob([bytes], { type })
+        : new Blob([bytes])
+    copy.append(name, blob, value.name || 'blob')
+  }
+  return copy
+}
+
 export async function pinnedFetch(
   url: string,
   init: PinnedFetchInit,
@@ -94,9 +124,7 @@ export async function pinnedFetch(
 ): Promise<Response> {
   const res = await undiciFetch(url, {
     ...init,
-    // Node's global FormData is what transcription builds. Undici accepts
-    // it at runtime; its published BodyInit names a different FormData class.
-    body: init.body as never,
+    body: (await bodyForUndici(init.body)) as never,
     dispatcher: agentFor(options),
   })
   return res as unknown as Response

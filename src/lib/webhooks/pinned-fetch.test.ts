@@ -45,10 +45,17 @@ let server: Server
 let port = 0
 let connections = 0
 let lookupAnswers: (host: string) => string[] | null = () => null
+let lastRequest: { contentType?: string; body: string } | null = null
 const realLookup = dns.lookup
 
 beforeAll(async () => {
-  server = createServer((_req, res) => {
+  server = createServer(async (req, res) => {
+    const chunks: Buffer[] = []
+    for await (const chunk of req) chunks.push(Buffer.from(chunk))
+    lastRequest = {
+      contentType: req.headers['content-type'],
+      body: Buffer.concat(chunks).toString('latin1'),
+    }
     res.writeHead(200, { 'content-type': 'image/png' })
     res.end(Buffer.alloc(64, 1))
   })
@@ -65,6 +72,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   connections = 0
+  lastRequest = null
   rebinding.lookups = 0
   lookupAnswers = (host) => (host === REBIND_HOST ? [rebinding.next()] : null)
   vi.spyOn(dns, 'lookup').mockImplementation(((
@@ -124,6 +132,54 @@ describe('pinnedFetch', () => {
     )
     expect(res.status).toBe(200)
     expect(connections).toBe(1)
+  })
+
+  it('sends global FormData as multipart, not the text [object FormData]', async () => {
+    const form = new FormData()
+    form.append(
+      'file',
+      new Blob([new Uint8Array([0x4f, 0x67, 0x67, 0x53, 1, 2, 3])], {
+        type: 'audio/ogg; codecs=opus',
+      }),
+      'voice.ogg',
+    )
+    form.append('model', 'whisper-large-v3-turbo')
+    form.append('language', 'he')
+    const res = await pinnedFetch(
+      `http://127.0.0.1:${port}/`,
+      {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { Authorization: 'Bearer gsk_test' },
+        body: form,
+      },
+      { allowPrivateHosts: ['127.0.0.1'] },
+    )
+    expect(res.status).toBe(200)
+    const raw = lastRequest?.body ?? ''
+    expect(lastRequest?.contentType).toMatch(/^multipart\/form-data; boundary=/i)
+    expect(raw).not.toContain('[object FormData]')
+    expect(raw).not.toContain('gsk_test')
+    expect(raw).not.toContain('codecs')
+    expect(raw).toContain('filename="voice.ogg"')
+    expect(raw).toContain('Content-Type: audio/ogg\r\n')
+    expect(raw).toContain('whisper-large-v3-turbo')
+    expect(raw).toContain('OggS')
+  })
+
+  it('still sends a JSON string body unchanged', async () => {
+    const res = await pinnedFetch(
+      `http://127.0.0.1:${port}/`,
+      {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { 'content-type': 'application/json' },
+        body: '{"model":"openai/gpt-oss-120b"}',
+      },
+      { allowPrivateHosts: ['127.0.0.1'] },
+    )
+    expect(res.status).toBe(200)
+    expect(lastRequest?.body).toBe('{"model":"openai/gpt-oss-120b"}')
   })
 
   it('connects to an allow-listed hostname that resolves privately', async () => {

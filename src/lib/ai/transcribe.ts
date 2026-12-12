@@ -1,6 +1,6 @@
 import { isBlockedDestinationError, pinnedFetch } from '@/lib/webhooks/pinned-fetch'
 import { isDeliverableUrl } from '@/lib/webhooks/ssrf'
-import { filenameForAudioMime } from './audio-bytes'
+import { audioContentType, filenameForAudioMime } from './audio-bytes'
 import { allowedPrivateHosts, openAiCompatibleRoot } from './providers/openai-compatible'
 import {
   OPENAI_TRANSCRIPTION_URL,
@@ -90,6 +90,45 @@ async function productionFetch(url: string, init: RequestInit): Promise<Response
   }
 }
 
+function providerFailureDetail(status: number, body: string): string {
+  let detail = ''
+  try {
+    const parsed = JSON.parse(body) as {
+      error?: { message?: unknown; type?: unknown; code?: unknown }
+    }
+    const error = parsed.error
+    if (error && typeof error === 'object') {
+      detail = [error.code, error.type, error.message]
+        .filter((part): part is string => typeof part === 'string')
+        .join(' ')
+    }
+  } catch {
+    detail = body
+  }
+  if (!detail.trim()) detail = body
+  const cleaned = detail
+    .replace(/\bgsk_[A-Za-z0-9_-]+\b/g, '[redacted]')
+    .replace(/\bsk-[A-Za-z0-9_-]+\b/g, '[redacted]')
+    .replace(/bearer\s+\S+/gi, 'bearer [redacted]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 240)
+  return cleaned ? `HTTP ${status} ${cleaned}` : `HTTP ${status}`
+}
+
+function logProviderRejection(
+  model: string,
+  mimeType: string,
+  status: number,
+  body: string,
+): void {
+  const file = filenameForAudioMime(mimeType)
+  const type = audioContentType(mimeType).slice(0, 80)
+  console.error(
+    `[transcribe] provider rejected ${providerFailureDetail(status, body)} (model=${model}, file=${file}, type=${type})`,
+  )
+}
+
 async function postTranscription(
   args: TranscribeAudioArgs,
   model: string,
@@ -100,8 +139,11 @@ async function postTranscription(
   const form = new FormData()
   const copy = new Uint8Array(args.bytes.byteLength)
   copy.set(args.bytes)
-  const blob = new Blob([copy], { type: args.mimeType || 'audio/ogg' })
-  form.append('file', blob, filenameForAudioMime(args.mimeType))
+  // `audio/ogg; codecs=opus` (WhatsApp) must be uploaded as audio/ogg
+  // named voice.ogg. Groq reads the extension and rejects the parameter.
+  const mime = audioContentType(args.mimeType)
+  const blob = new Blob([copy], { type: mime })
+  form.append('file', blob, filenameForAudioMime(mime))
   form.append('model', model)
   form.append('response_format', 'json')
   // Groq Whisper uses ISO-639-1. `he` is Hebrew. Omit the field for auto-detect.
@@ -156,11 +198,13 @@ export async function transcribeAudio(
         ? { ok: true, text: first.text, model: args.model }
         : { ok: false, code: 'empty' }
     }
+    logProviderRejection(args.model, args.mimeType, first.status, first.body)
     if (!fallbackModel || !shouldFallback(first.status, first.body, args.model, fallbackModel)) {
       return { ok: false, code: 'provider_failed' }
     }
     const second = await postTranscription(args, fallbackModel, endpoint, language, fetchImpl)
     if (!second.ok || !second.text) {
+      if (!second.ok) logProviderRejection(fallbackModel, args.mimeType, second.status, second.body)
       return { ok: false, code: second.ok ? 'empty' : 'provider_failed' }
     }
     return { ok: true, text: second.text, model: fallbackModel }
