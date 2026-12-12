@@ -9,8 +9,27 @@ export const MAX_TRANSCRIPTION_BYTES = 16 * 1024 * 1024
 
 const META_PROXY = /^\/api\/whatsapp\/media\/([^/?#]+)$/
 
-export function filenameForAudioMime(mime: string | null | undefined): string {
+/**
+ * MIME type of the uploaded part, without parameters.
+ * WhatsApp voice notes arrive as `audio/ogg; codecs=opus`. Groq (and
+ * OpenAI) allow-list the base type; the codec parameter is not a type
+ * they accept, and a newline in the parameter would break the multipart
+ * header. Anything that is not a single type/subtype falls back to ogg,
+ * which is what a WhatsApp voice note actually is.
+ */
+export function audioContentType(mime: string | null | undefined): string {
+  const base = audioMimeBase(mime)
+  return base.includes('/') ? base : 'audio/ogg'
+}
+
+function audioMimeBase(mime: string | null | undefined): string {
   const base = (mime ?? '').split(';')[0].trim().toLowerCase()
+  if (!base || /[\r\n\0]/.test(base)) return ''
+  return base
+}
+
+export function filenameForAudioMime(mime: string | null | undefined): string {
+  const base = audioMimeBase(mime)
   const ext =
     base === 'audio/mpeg' || base === 'audio/mp3'
       ? 'mp3'
