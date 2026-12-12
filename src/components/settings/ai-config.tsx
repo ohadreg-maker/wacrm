@@ -33,7 +33,6 @@ import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
 import { useTranslations } from 'next-intl';
 import { invalidateAiAccountStatus } from '@/lib/ai/account-status-cache';
 import { LAW_FIRM_INTAKE_PROMPT } from '@/lib/ai/law-firm-prompt';
-import { DEFAULT_TRANSCRIPTION_MODEL } from '@/lib/ai/transcription-key';
 
 const MASKED_KEY = '••••••••••••••••';
 
@@ -77,6 +76,7 @@ export function AiConfig() {
   const [transcriptionKeyEdited, setTranscriptionKeyEdited] = useState(false);
   const [hasStoredTranscriptionKey, setHasStoredTranscriptionKey] = useState(false);
   const [transcriptionModel, setTranscriptionModel] = useState('');
+  const [transcriptionBaseUrl, setTranscriptionBaseUrl] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
   const [isActive, setIsActive] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
@@ -120,6 +120,7 @@ export function AiConfig() {
         setTranscriptionKey(data.has_transcription_key ? MASKED_KEY : '');
         setTranscriptionKeyEdited(false);
         setTranscriptionModel(data.transcription_model ?? '');
+        setTranscriptionBaseUrl(data.transcription_base_url ?? '');
       }
     } catch {
       toast.error(t('loadFailed'));
@@ -166,6 +167,7 @@ export function AiConfig() {
     api_key: keyPayload(),
     embeddings_api_key: embeddingsKeyPayload(),
     transcription_api_key: transcriptionKeyPayload(),
+    transcription_base_url: transcriptionBaseUrl.trim() || null,
     transcription_model: transcriptionModel.trim() || null,
     system_prompt: systemPrompt.trim() || null,
     is_active: isActive,
@@ -247,6 +249,11 @@ export function AiConfig() {
         setHasStoredEmbeddingsKey(false);
         setEmbeddingsKey('');
         setEmbeddingsKeyEdited(false);
+        setHasStoredTranscriptionKey(false);
+        setTranscriptionKey('');
+        setTranscriptionKeyEdited(false);
+        setTranscriptionModel('');
+        setTranscriptionBaseUrl('');
         setIsActive(false);
         setAutoReplyEnabled(false);
         setSystemPrompt('');
@@ -450,11 +457,29 @@ export function AiConfig() {
                     setTranscriptionKeyEdited(true);
                   }
                 }}
-                placeholder="sk-... (OpenAI)"
+                placeholder={t('transcriptionKeyPlaceholder')}
                 disabled={disabled}
                 autoComplete="off"
               />
               <p className="text-xs text-muted-foreground">{t('transcriptionHint')}</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="ai-transcription-base-url">
+                {t('transcriptionBaseUrl')}{' '}
+                <span className="font-normal text-muted-foreground">
+                  {t('transcriptionOptional')}
+                </span>
+              </Label>
+              <Input
+                id="ai-transcription-base-url"
+                value={transcriptionBaseUrl}
+                onChange={(e) => setTranscriptionBaseUrl(e.target.value)}
+                placeholder={t('transcriptionBaseUrlPlaceholder')}
+                disabled={disabled}
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">{t('transcriptionBaseUrlHint')}</p>
             </div>
 
             <div className="space-y-2">
@@ -463,7 +488,7 @@ export function AiConfig() {
                 id="ai-transcription-model"
                 value={transcriptionModel}
                 onChange={(e) => setTranscriptionModel(e.target.value)}
-                placeholder={DEFAULT_TRANSCRIPTION_MODEL}
+                placeholder={t('transcriptionModelPlaceholder')}
                 disabled={disabled}
               />
               <p className="text-xs text-muted-foreground">{t('transcriptionModelHint')}</p>

@@ -26,7 +26,8 @@ export function isBlockedDestinationError(err: unknown): boolean {
 export interface PinnedFetchInit {
   method?: string
   headers?: Record<string, string>
-  body?: string
+  /** JSON string or multipart form (voice transcription). */
+  body?: string | FormData
   redirect: 'manual'
   signal?: AbortSignal
 }
@@ -91,6 +92,12 @@ export async function pinnedFetch(
   init: PinnedFetchInit,
   options: DeliverableUrlOptions = {},
 ): Promise<Response> {
-  const res = await undiciFetch(url, { ...init, dispatcher: agentFor(options) })
+  const res = await undiciFetch(url, {
+    ...init,
+    // Node's global FormData is what transcription builds. Undici accepts
+    // it at runtime; its published BodyInit names a different FormData class.
+    body: init.body as never,
+    dispatcher: agentFor(options),
+  })
   return res as unknown as Response
 }

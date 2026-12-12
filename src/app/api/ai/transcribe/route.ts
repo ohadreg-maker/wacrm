@@ -11,7 +11,8 @@ const t = getT('Api')
  * POST /api/ai/transcribe  (agent+)
  * Body: { message_id }
  *
- * Transcribes an existing audio message with the account's OpenAI key.
+ * Transcribes an existing audio message with the account's transcription
+ * endpoint (OpenAI, Groq, or another OpenAI-compatible base URL).
  * A missing key or a provider failure is returned as data, not a 500,
  * so the inbox can explain it without looking like a crash.
  */
